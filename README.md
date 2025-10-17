@@ -1,0 +1,1 @@
+# rust-sentry-events-analyzer
