@@ -1,5 +1,5 @@
 ﻿use anyhow::{anyhow, Result};
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
 use reqwest::Client;
 use serde_json::Value;
 
@@ -11,7 +11,12 @@ struct Cli {
     command: Commands,
     #[arg(long)]
     token: Option<String>,
+    #[arg(long, value_enum, default_value_t = Format::Text)]
+    format: Format,
 }
+
+#[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, ValueEnum)]
+enum Format { Text, Json }
 
 #[derive(Subcommand)]
 enum Commands {
@@ -26,9 +31,18 @@ async fn main() -> Result<()> {
     let token = cli.token.or_else(|| std::env::var("SENTRY_TOKEN").ok()).ok_or_else(|| anyhow!("token required via --token or SENTRY_TOKEN"))?;
     let client = Client::builder().build()?;
     match cli.command {
-        Commands::Issues { org, project, query, json } => issues(&client, &token, &org, &project, query.as_deref(), json).await?,
-        Commands::Events { org, project, query, json } => events(&client, &token, &org, &project, query.as_deref(), json).await?,
-        Commands::Discover { org, query, json } => discover(&client, &token, &org, &query, json).await?,
+        Commands::Issues { org, project, query, json } => {
+            let jsonl = matches!(cli.format, Format::Json) || json;
+            issues(&client, &token, &org, &project, query.as_deref(), jsonl).await?
+        }
+        Commands::Events { org, project, query, json } => {
+            let jsonl = matches!(cli.format, Format::Json) || json;
+            events(&client, &token, &org, &project, query.as_deref(), jsonl).await?
+        }
+        Commands::Discover { org, query, json } => {
+            let jsonl = matches!(cli.format, Format::Json) || json;
+            discover(&client, &token, &org, &query, jsonl).await?
+        }
     }
     Ok(())
 }
